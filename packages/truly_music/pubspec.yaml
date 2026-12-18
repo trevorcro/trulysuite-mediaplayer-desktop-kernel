@@ -1,0 +1,49 @@
+name: truly_music
+description: "The Truly music player: the phone's songs and the ones added, playlists, the player and its notification. One library for All In One's Music place and Truly Suite Media Player."
+publish_to: 'none'
+version: 0.1.0
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+  flutter: ">=3.22.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # A song's MD5, to tell the server's version from a copy (2026-10-27).
+  crypto: ^3.0.6
+  truly_ui:
+    path: ../truly_ui
+  # A video's own player (InlineVideo) for a music video.
+  truly_media:
+    path: ../truly_media
+  # DndHold (android/): "Silence all notifications when playing" held and
+  # always put back, shared with the rings' DndLift (2026-11-22). No
+  # permission of its own.
+  truly_ringtones:
+    path: ../truly_ringtones
+
+  audioplayers: ^6.8.1
+  # Windows: songs SoLoud opens (MP3, FLAC, OGG, WAV) play through it, with
+  # the equalizer and Amplify (2026-11-28); the same version as
+  # truly_audio_editor's.
+  flutter_soloud: ^5.1.6
+  file_selector: ^1.1.0
+  http: ^1.6.0
+  path_provider: ^2.1.6
+  share_plus: 13.3.1
+  shared_preferences: ^2.5.5
+  url_launcher: ^6.3.2
+
+dev_dependencies:
+  flutter_lints: ^4.0.0
+
+flutter:
+  # The Android side: the phone's songs, playing in the background with
+  # its notification, and deleting from the phone (android/,
+  # TrulyMusicPlugin.kt). iOS has none of it yet.
+  plugin:
+    platforms:
+      android:
+        package: org.unifiedhub.truly_music
+        pluginClass: TrulyMusicPlugin

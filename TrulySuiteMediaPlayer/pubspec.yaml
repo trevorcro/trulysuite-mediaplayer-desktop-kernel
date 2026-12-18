@@ -1,0 +1,74 @@
+name: truly_suite_media_player
+description: "Truly Suite Media Player: the Truly music player as an app of its own."
+publish_to: 'none'
+
+version: 0.1.0+1
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+  flutter: ">=3.22.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # Everything the player is (the user asked, 2026-10-21): the one library
+  # All In One's Music place is to use too, and the shared look.
+  truly_music:
+    path: ../packages/truly_music
+  truly_media:
+    path: ../packages/truly_media
+  truly_ui:
+    path: ../packages/truly_ui
+  # The Permissions card in settings: what the app uses, allowed or not,
+  # and Android's page for each (the user asked, 2026-10-27).
+  truly_permissions:
+    path: ../packages/truly_permissions
+  # The bar every Truly app shows until dismissed, such as a text a
+  # Truly app sent by itself (the user asked, 2026-10-22).
+  truly_notices:
+    path: ../packages/truly_notices
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+  # The launcher icons (branding/truly-suite-icons/make_icons.js draws them).
+  flutter_launcher_icons: ^0.14.4
+  # The store screens' view and folders, phone or tablet (tool/).
+  truly_store_screens:
+    path: ../packages/truly_store_screens
+
+# The Truly Suite Media Player icon (the user picked option 12, darker,
+# 2026-11-13): a deep-green play triangle on white, Truly One's magenta t
+# at the bottom left. Drawn by branding/truly-suite-icons/make_icons.js
+# (from media_player_icon_options.js) into assets/icon; then run
+# `dart run flutter_launcher_icons`.
+flutter_launcher_icons:
+  image_path: "assets/icon/app_icon.png"
+  android: true
+  # Whatever shape the launcher cuts: the app's colour under the ring,
+  # the symbol and the t.
+  adaptive_icon_background: "assets/icon/app_icon_background.png"
+  adaptive_icon_foreground: "assets/icon/app_icon_foreground.png"
+  # The art already sized to the part a launcher shows (make_icons.js):
+  # no second 16% margin round it (the circle reached only 2/3, 2026-11-01).
+  adaptive_icon_foreground_inset: 0
+  min_sdk_android: 24
+  # The web app (the user asked, 2026-11-01): its favicon and icons.
+  web:
+    generate: true
+    image_path: "assets/icon/app_icon.png"
+    background_color: "#FFFFFF"
+    theme_color: "#F53CEC"
+  ios: true
+  image_path_ios: "assets/icon/app_icon_ios.png"
+  # The App Store rejects icons with transparency.
+  remove_alpha_ios: true
+  # The Windows exe too (windows/runner/resources/app_icon.ico).
+  windows:
+    generate: true
+    image_path: "assets/icon/app_icon.png"
+    icon_size: 256
+
+flutter:
+  uses-material-design: true

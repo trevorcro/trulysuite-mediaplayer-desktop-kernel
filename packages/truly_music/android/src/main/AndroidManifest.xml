@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The music player's Android side (TrulyMusicPlugin.kt; the user asked,
+     2026-10-21), merged into the app that uses it: what All In One's
+     manifest has for it, copied. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- The phone's songs (Android 13 and up), and its videos for the Videos
+         tab; Android 12 and below read them all with the second. -->
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+
+    <!-- Songs added from a link are downloaded. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- Playing on in the background, with its notification and the lock
+         screen's controls (MusicService.kt). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <!-- Do Not Disturb's settings, opened from Music settings
+         (MusicChannel.kt). -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+
+    <application>
+        <!-- The song playing, in the notifications and on the lock screen,
+             kept playing in the background. -->
+        <service
+            android:name="org.unifiedhub.truly_music.MusicService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+    </application>
+</manifest>
