@@ -46,8 +46,12 @@ class MusicChannel(
     private val permission: String
         get() = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
 
-    private fun videosAllowed(): Boolean = Build.VERSION.SDK_INT < 33 ||
-        ContextCompat.checkSelfPermission(activity, Manifest.permission.READ_MEDIA_VIDEO) == PackageManager.PERMISSION_GRANTED
+    // The phone's videos are listed only up to Android 12, where the songs'
+    // READ_EXTERNAL_STORAGE reads them too. No READ_MEDIA_VIDEO since
+    // 2026-12-19 (the user: removed so Google Play needs no photo and video
+    // declaration); on Android 13 and up the Videos tab holds the videos
+    // other apps open in the player.
+    private fun videosAllowed(): Boolean = Build.VERSION.SDK_INT < 33 && allowed()
 
     /** Every video on the phone (the Videos tab, the user asked, 2026-10-18), its id "v<id>". */
     @Suppress("DEPRECATION")
@@ -163,10 +167,8 @@ class MusicChannel(
                     result.success(null)
                 }
                 "allowed" -> result.success(allowed())
-                // Videos too (the Videos tab, 2026-10-18), asked with the songs.
-                "ask" -> if (allowed() && videosAllowed()) result.success(true) else withPermissions(
-                    if (Build.VERSION.SDK_INT >= 33) arrayOf(permission, Manifest.permission.READ_MEDIA_VIDEO) else arrayOf(permission),
-                ) {
+                // The songs' permission only (READ_MEDIA_VIDEO went, 2026-12-19).
+                "ask" -> if (allowed()) result.success(true) else withPermissions(arrayOf(permission)) {
                     result.success(allowed())
                 }
                 "songs" -> {

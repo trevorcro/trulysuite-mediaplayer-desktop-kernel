@@ -21,9 +21,14 @@
          the Media Player saves nothing there (its songs are kept in its own
          folder), so it is not asked for. -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" tools:node="remove" />
+    <!-- No phone videos read on Android 13 and up (the user, 2026-12-19):
+         Google Play asks a photo and video declaration of READ_MEDIA_VIDEO,
+         so it is kept out even if a library brings it back. -->
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" tools:node="remove" />
     <application
-        android:label="Truly Suite Media Player"
+        android:label="Music Player by Truly Suite"
         android:name="${applicationName}"
+        android:hasFragileUserData="true"
         android:icon="@mipmap/ic_launcher">
         <activity android:screenOrientation="portrait"
             android:name=".MainActivity"

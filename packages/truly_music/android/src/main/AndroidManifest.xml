@@ -4,10 +4,12 @@
      manifest has for it, copied. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- The phone's songs (Android 13 and up), and its videos for the Videos
-         tab; Android 12 and below read them all with the second. -->
+    <!-- The phone's songs (Android 13 and up); Android 12 and below read
+         songs and videos with the second. No READ_MEDIA_VIDEO (removed
+         2026-12-19, the user: Google Play would want a photo and video
+         declaration): on Android 13 and up the Videos tab lists only the
+         videos other apps open in the player. -->
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
-    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
 
