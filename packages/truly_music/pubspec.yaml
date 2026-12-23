@@ -22,6 +22,9 @@ dependencies:
   # permission of its own.
   truly_ringtones:
     path: ../truly_ringtones
+  # Where the sound plays: the player's speaker button (2026-12-22).
+  truly_audio_output:
+    path: ../truly_audio_output
 
   audioplayers: ^6.8.1
   # Windows: songs SoLoud opens (MP3, FLAC, OGG, WAV) play through it, with
@@ -41,9 +44,18 @@ dev_dependencies:
 flutter:
   # The Android side: the phone's songs, playing in the background with
   # its notification, and deleting from the phone (android/,
-  # TrulyMusicPlugin.kt). iOS has none of it yet.
+  # TrulyMusicPlugin.kt). The iPhone and the Mac (darwin/, 2026-12-22): the
+  # song on the lock screen, the car's screen and Control Center, their
+  # buttons, and the Playback audio session (songs play through
+  # audioplayers there).
   plugin:
     platforms:
       android:
         package: org.unifiedhub.truly_music
         pluginClass: TrulyMusicPlugin
+      ios:
+        pluginClass: TrulyMusicPlugin
+        sharedDarwinSource: true
+      macos:
+        pluginClass: TrulyMusicPlugin
+        sharedDarwinSource: true
