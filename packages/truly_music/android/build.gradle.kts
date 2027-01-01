@@ -71,5 +71,7 @@ android {
         // DndHold, Do Not Disturb held while a song plays and always put
         // back (2026-11-22: one copy, with the rings' DndLift).
         implementation(project(":truly_ringtones"))
+        // SoundOutputs, for a song on several outputs (2026-12-29).
+        implementation(project(":truly_audio_output"))
     }
 }

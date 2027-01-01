@@ -7,7 +7,6 @@ import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.audiofx.Equalizer
-import android.media.audiofx.LoudnessEnhancer
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
@@ -19,7 +18,7 @@ import io.flutter.plugin.common.MethodChannel
  * lib/services/music_player.dart): one MediaPlayer for the process, so the
  * songs keep playing while windows come and go, with the phone's equalizer
  * and a loudness boost ("Amplify") on its audio session, which audioplayers
- * does not give.
+ * does not give. On several outputs at once: MusicOutputs.
  *
  * Notifications while it plays:
  *   - "Lower Volume on Notifications" on: Android lowers the music for a
@@ -34,8 +33,7 @@ import io.flutter.plugin.common.MethodChannel
  */
 object MusicPlayback {
     private var player: MediaPlayer? = null
-    private var equalizer: Equalizer? = null
-    private var loudness: LoudnessEnhancer? = null
+    private var effects: SongEffects? = null
     private var focus: AudioFocusRequest? = null
 
     /** Paused by a short loss of the sound (a notification, a call): play again when it comes back. */
@@ -84,6 +82,15 @@ object MusicPlayback {
         val app = context.applicationContext
         this.app = app
         val mp = MediaPlayer()
+        val setSource = { to: MediaPlayer ->
+            if (path != null && java.io.File(path).canRead()) {
+                to.setDataSource(path)
+            } else if (uri != null) {
+                to.setDataSource(app, Uri.parse(uri))
+            } else {
+                throw IllegalArgumentException("nothing to play")
+            }
+        }
         try {
             mp.setAudioAttributes(
                 AudioAttributes.Builder()
@@ -91,13 +98,7 @@ object MusicPlayback {
                     .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                     .build(),
             )
-            if (path != null && java.io.File(path).canRead()) {
-                mp.setDataSource(path)
-            } else if (uri != null) {
-                mp.setDataSource(app, Uri.parse(uri))
-            } else {
-                throw IllegalArgumentException("nothing to play")
-            }
+            setSource(mp)
             mp.setOnCompletionListener {
                 main.post {
                     val dart = channel
@@ -122,16 +123,19 @@ object MusicPlayback {
             }
             mp.prepare()
             player = mp
-            effects()
+            applyEffects()
+            MusicOutputs.loaded(app, mp, setSource, ::applyTo)
             if (!askFocus(app)) {
                 silence(app, false)
                 result.success(mapOf("duration" to mp.duration, "playing" to false))
                 return
             }
             mp.start()
+            MusicOutputs.follow()
             silence(app, true)
             result.success(mapOf("duration" to mp.duration, "playing" to true))
         } catch (e: Exception) {
+            MusicOutputs.unloaded()
             mp.release()
             player = null
             silence(app, false)
@@ -143,6 +147,7 @@ object MusicPlayback {
         // Paused by the user: stays paused when the sound comes back.
         resumeOnGain = false
         player?.takeIf { it.isPlaying }?.pause()
+        MusicOutputs.follow()
         silence(context.applicationContext, false)
     }
 
@@ -151,6 +156,7 @@ object MusicPlayback {
         app = context.applicationContext
         if (!askFocus(context.applicationContext)) return
         mp.start()
+        MusicOutputs.follow()
         silence(context.applicationContext, true)
     }
 
@@ -163,6 +169,7 @@ object MusicPlayback {
 
     fun seek(ms: Int) {
         player?.seekTo(ms)
+        MusicOutputs.seek(ms)
     }
 
     fun state(): Map<String, Any?> {
@@ -175,10 +182,9 @@ object MusicPlayback {
     }
 
     private fun release() {
-        try { equalizer?.release() } catch (_: Exception) {}
-        try { loudness?.release() } catch (_: Exception) {}
-        equalizer = null
-        loudness = null
+        MusicOutputs.unloaded()
+        effects?.release()
+        effects = null
         player?.release()
         player = null
     }
@@ -200,7 +206,7 @@ object MusicPlayback {
 
     /** The equalizer's bands and presets. */
     fun bands(): Map<String, Any?> {
-        val playing = equalizer
+        val playing = effects?.equalizer
         if (playing == null) return withSpareEqualizer({ describe(it) }, mapOf("available" to false))
         return describe(playing)
     }
@@ -229,34 +235,20 @@ object MusicPlayback {
     fun setEqualizer(on: Boolean, levels: List<Int>) {
         eqOn = on
         eqLevels = levels
-        effects()
+        applyEffects()
     }
 
     fun setAmplify(mb: Int) {
         amplifyMb = mb.coerceIn(0, 2000)
-        effects()
+        applyEffects()
     }
 
-    private fun effects() {
+    private fun applyTo(sound: SongEffects) = sound.apply(eqOn, eqLevels, amplifyMb)
+
+    private fun applyEffects() {
         val mp = player ?: return
-        try {
-            val eq = equalizer ?: Equalizer(0, mp.audioSessionId).also { equalizer = it }
-            if (eqOn) {
-                eqLevels.forEachIndexed { band, level ->
-                    if (band < eq.numberOfBands) eq.setBandLevel(band.toShort(), level.toShort())
-                }
-            }
-            eq.enabled = eqOn
-        } catch (_: Exception) {
-            // No equalizer on this phone: the music plays as it is.
-        }
-        try {
-            val boost = loudness ?: LoudnessEnhancer(mp.audioSessionId).also { loudness = it }
-            boost.setTargetGain(amplifyMb)
-            boost.enabled = amplifyMb > 0
-        } catch (_: Exception) {
-            // No loudness effect on this phone.
-        }
+        applyTo(effects ?: SongEffects(mp.audioSessionId).also { effects = it })
+        MusicOutputs.effectsChanged()
     }
 
     // ------------------------------------------------------ notifications
@@ -319,6 +311,7 @@ object MusicPlayback {
                 resumeOnGain = mp.isPlaying && change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT
                 if (mp.isPlaying) {
                     mp.pause()
+                    MusicOutputs.follow()
                     app?.let { silence(it, false) }
                     val dart = channel
                     if (dart != null) {
@@ -329,13 +322,18 @@ object MusicPlayback {
                 }
             }
             // A notification's sound: lowered when asked for, else kept.
-            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK ->
-                mp.setVolume(if (duckOnNotifications) 0.25f else 1f, if (duckOnNotifications) 0.25f else 1f)
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
+                val to = if (duckOnNotifications) 0.25f else 1f
+                mp.setVolume(to, to)
+                MusicOutputs.setVolume(to)
+            }
             AudioManager.AUDIOFOCUS_GAIN -> {
                 mp.setVolume(1f, 1f)
+                MusicOutputs.setVolume(1f)
                 if (resumeOnGain && !mp.isPlaying) {
                     resumeOnGain = false
                     mp.start()
+                    MusicOutputs.follow()
                     app?.let { silence(it, true) }
                     val dart = channel
                     if (dart != null) {

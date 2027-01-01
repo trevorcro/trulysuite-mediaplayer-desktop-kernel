@@ -3,6 +3,10 @@ package org.unifiedhub.truly_audio_output
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
+import android.media.MediaRecorder
 import android.media.MediaRouter2
 import android.os.Build
 import android.provider.Settings
@@ -24,6 +28,15 @@ import io.flutter.plugin.common.MethodChannel
  *    11 the Settings panel), both for this app's package;
  *  - "bluetooth": the phone's Bluetooth settings, where nothing else opens;
  *  - "none": nothing could be opened.
+ *
+ * Method "route" (2026-12-28) answers what a call really uses now, as a map:
+ * "input" and "output", each "earpiece" (as a microphone: the bottom one),
+ * "speaker" (the back one), "bluetooth", "wired", "other" or missing when
+ * not known, "inputName", a headset's own name, and "headsetLink", "open"
+ * or "closed": a Bluetooth headset's voice link.
+ *
+ * Method "outputs" (2026-12-29): SoundOutputs.connected, each {id, kind,
+ * name}; none before Android 9, where no app can play on several.
  * No permission.
  */
 class TrulyAudioOutputPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandler {
@@ -63,9 +76,84 @@ class TrulyAudioOutputPlugin : FlutterPlugin, ActivityAware, MethodChannel.Metho
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "pick" -> result.success(pick())
+            "route" -> result.success(route())
+            "outputs" -> result.success(outputs())
             else -> result.notImplemented()
         }
     }
+
+    private fun outputs(): List<Map<String, String>> {
+        val app = context
+        if (app == null || Build.VERSION.SDK_INT < 28) return emptyList()
+        return SoundOutputs.connected(app).map { (id, device) ->
+            mapOf(
+                "id" to id,
+                "kind" to SoundOutputs.kindOf(device),
+                "name" to device.productName.toString(),
+            )
+        }
+    }
+
+    private fun route(): Map<String, String?>? {
+        val audio = context?.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return null
+        val answer = HashMap<String, String?>()
+        try {
+            // The microphone Android gave the recording that is running: the
+            // call's own (voice communication) before any other app's.
+            val recording = audio.activeRecordingConfigurations
+            val ours = recording.firstOrNull {
+                it.clientAudioSource == MediaRecorder.AudioSource.VOICE_COMMUNICATION
+            } ?: recording.firstOrNull()
+            val microphone = ours?.audioDevice
+            if (microphone != null) {
+                val kind = kindOf(microphone)
+                answer["input"] = kind
+                if (kind != "earpiece" && kind != "speaker") {
+                    answer["inputName"] = microphone.productName?.toString()
+                }
+            }
+        } catch (_: Throwable) {
+        }
+        try {
+            answer["output"] = if (Build.VERSION.SDK_INT >= 31) {
+                audio.communicationDevice?.let { kindOf(it) }
+            } else {
+                @Suppress("DEPRECATION")
+                when {
+                    audio.isBluetoothScoOn -> "bluetooth"
+                    audio.isSpeakerphoneOn -> "speaker"
+                    audio.isWiredHeadsetOn -> "wired"
+                    else -> "earpiece"
+                }
+            }
+        } catch (_: Throwable) {
+        }
+        headsetLink(audio)?.let { answer["headsetLink"] = it }
+        return answer
+    }
+
+    /**
+     * "open" while a Bluetooth headset's voice link is up, else "closed".
+     * Only then does its microphone hear anything; Android names the headset
+     * as the output a second before that. From the system's own sticky
+     * announcement, so nothing is listened to.
+     */
+    private fun headsetLink(audio: AudioManager): String? = try {
+        val said = context?.registerReceiver(
+            null, IntentFilter(AudioManager.ACTION_SCO_AUDIO_STATE_UPDATED))
+        @Suppress("DEPRECATION")
+        val open = when (said?.getIntExtra(AudioManager.EXTRA_SCO_AUDIO_STATE, -1)) {
+            AudioManager.SCO_AUDIO_STATE_CONNECTED -> true
+            AudioManager.SCO_AUDIO_STATE_DISCONNECTED,
+            AudioManager.SCO_AUDIO_STATE_CONNECTING -> false
+            else -> audio.isBluetoothScoOn
+        }
+        if (open) "open" else "closed"
+    } catch (_: Throwable) {
+        null
+    }
+
+    private fun kindOf(device: AudioDeviceInfo): String = SoundOutputs.kindOf(device)
 
     private fun pick(): String {
         val app = context ?: return "none"

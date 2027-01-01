@@ -113,6 +113,11 @@ class MusicChannel(
                 "stop" -> { MusicPlayback.stop(activity); result.success(null) }
                 "seek" -> { MusicPlayback.seek(call.argument<Int>("ms") ?: 0); result.success(null) }
                 "state" -> result.success(MusicPlayback.state())
+                // Several outputs at once (MusicOutputs.kt).
+                "playOnOutputs" -> result.success(
+                    MusicOutputs.playOn(activity, call.argument<List<String>>("ids") ?: emptyList()),
+                )
+                "outputStates" -> result.success(MusicOutputs.states())
                 // The notification and lock screen (MusicService.kt).
                 "nowPlaying" -> {
                     MusicService.nowPlaying(

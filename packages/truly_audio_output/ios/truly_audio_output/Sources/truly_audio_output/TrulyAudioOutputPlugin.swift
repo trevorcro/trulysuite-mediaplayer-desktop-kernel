@@ -6,8 +6,11 @@
 //
 // Channel `trulysuite/audio_output`, method `pick` answers "switcher" once
 // the sheet is asked for, "none" when there is no window to show it from.
+// Method `route` (2026-12-28) answers what a call really uses now, from the
+// audio session's current route, in the Android plugin's words.
 // AVRoutePickerView has no call to open it, so one is put in the window
 // (tiny and clear, so nothing shows) and its own button is pressed.
+import AVFoundation
 import AVKit
 import Flutter
 import UIKit
@@ -25,8 +28,39 @@ public class TrulyAudioOutputPlugin: NSObject, FlutterPlugin {
     switch call.method {
     case "pick":
       result(pick() ? "switcher" : "none")
+    case "route":
+      result(route())
     default:
       result(FlutterMethodNotImplemented)
+    }
+  }
+
+  private func route() -> [String: String] {
+    let now = AVAudioSession.sharedInstance().currentRoute
+    var answer: [String: String] = [:]
+    if let microphone = now.inputs.first {
+      if microphone.portType == .builtInMic {
+        // The one at the back goes with the speaker; the rest are the phone's.
+        let back = microphone.selectedDataSource?.orientation == .back
+        answer["input"] = back ? "speaker" : "earpiece"
+      } else {
+        answer["input"] = kindOf(microphone.portType)
+        answer["inputName"] = microphone.portName
+      }
+    }
+    if let output = now.outputs.first {
+      answer["output"] = kindOf(output.portType)
+    }
+    return answer
+  }
+
+  private func kindOf(_ port: AVAudioSession.Port) -> String {
+    switch port {
+    case .bluetoothHFP, .bluetoothA2DP, .bluetoothLE: return "bluetooth"
+    case .headphones, .headsetMic, .usbAudio, .lineIn, .lineOut: return "wired"
+    case .builtInReceiver: return "earpiece"
+    case .builtInSpeaker: return "speaker"
+    default: return "other"
     }
   }
 

@@ -7,7 +7,8 @@
 // Android side answers:
 //   nowPlaying {title, artist, duration (ms), position (ms), playing, art}
 //   clearNowPlaying
-// and back to Dart: `command` {action: toggle|next|previous|stop|seek, ms}.
+// and back to Dart: `command` {action: toggle|next|previous|stop|seek, ms},
+// and on the iPhone also interrupted|soundBack.
 //
 // While a song plays the audio session is Playback with no options, made
 // active: the sound goes where the phone's route says (a car, headphones,
@@ -38,7 +39,31 @@ public class TrulyMusicPlugin: NSObject, FlutterPlugin {
     let instance = TrulyMusicPlugin()
     instance.channel = channel
     registrar.addMethodCallDelegate(instance, channel: channel)
+    #if os(iOS)
+    NotificationCenter.default.addObserver(
+      instance, selector: #selector(interrupted(_:)),
+      name: AVAudioSession.interruptionNotification, object: nil)
+    #endif
   }
+
+  #if os(iOS)
+  /// The iPhone took the sound away (a call, the camera recording a video)
+  /// and gives it back. The song is stopped by the phone itself, which
+  /// nobody else tells the player: its button stayed on pause and took two
+  /// taps (the user, 2026-12-31).
+  @objc private func interrupted(_ note: Notification) {
+    guard let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+      let type = AVAudioSession.InterruptionType(rawValue: raw)
+    else { return }
+    if type == .began {
+      send("interrupted")
+      return
+    }
+    let options = AVAudioSession.InterruptionOptions(
+      rawValue: note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0)
+    if options.contains(.shouldResume) { send("soundBack") }
+  }
+  #endif
 
   public func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
     switch call.method {
